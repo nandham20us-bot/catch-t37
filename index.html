@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Catch T37</title>
+<meta name="description" content="A turn-based hex-grid puzzle game where you place fences to contain a runaway tiger called T37 before it reaches the compound wall.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;700;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#efe6cf,#0b1a12);--ink:light-dark(#1d2a1f,#efe6cf);--box:#16382a;--box2:#0f2a1f;--leaf:#5fae5b;--leaf2:#4a9a4a;--rim:#e9d98a;--rim2:#d6c26a;--wood:#7a4a26;--sun:#f4a51c;--cream:#f6eed6}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Baloo 2",system-ui,sans-serif;overflow-x:clip;min-height:100vh;display:flex;justify-content:center;padding:clamp(12px,3vw,32px) 12px}
+button{font:inherit;cursor:pointer}
+button:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+.game{width:min(640px,100%);background:radial-gradient(120% 80% at 50% 0%,#1f4a37,var(--box) 55%,var(--box2));border-radius:24px;border:3px solid #c9973f;box-shadow:0 18px 40px #0005,inset 0 1px 0 #ffffff22;padding:clamp(14px,3vw,24px);color:var(--cream);position:relative}
+.top{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+h1{margin:0;font-size:clamp(28px,6vw,40px);line-height:1.05;color:var(--sun);font-weight:800;text-shadow:0 2px 0 #0006}
+.lede{margin:6px 0 12px;font-size:15px;opacity:.9;max-width:60ch}
+.story{margin:-4px 0 12px;font-size:13px;line-height:1.45;opacity:.75;border-left:3px solid var(--sun);padding-left:10px;max-width:62ch}
+.modes{display:flex;gap:6px;background:#0006;border-radius:999px;padding:4px}
+.modes button{border:0;background:none;color:var(--cream);padding:6px 14px;border-radius:999px;min-height:36px;font-weight:700;font-size:14px}
+.modes button[aria-pressed=true]{background:var(--sun);color:#2a1a05}
+.board{position:relative;background:#0d241a;border-radius:18px;padding:8px;box-shadow:inset 0 2px 10px #0008}
+.board svg{display:block;width:100%;height:auto;touch-action:manipulation}
+.cell{cursor:pointer;transition:transform .12s}
+.cell polygon{transition:fill .15s}
+.cell:hover polygon.open{fill:#86cc72}
+.cell.hint polygon{fill:#f7c95a!important;animation:pulse 0.9s ease-in-out infinite alternate}
+@keyframes pulse{to{fill:#ffe39a}}
+.fence{animation:drop .22s ease-out}
+@keyframes drop{from{transform:translateY(-14px);opacity:0}}
+#tg{transition:transform .28s cubic-bezier(.3,1.6,.5,1)}
+#tg.run{transition:transform .5s ease-in}
+.msg{position:absolute;inset:8px;display:none;place-items:center;background:#05140dcc;border-radius:14px;text-align:center;padding:20px;backdrop-filter:blur(2px)}
+.msg.on{display:grid;animation:fade .3s}
+@keyframes fade{from{opacity:0}}
+.msg h2{margin:0;font-size:clamp(30px,7vw,46px);line-height:1.05;color:var(--sun)}
+.msg p{margin:6px 0 14px;font-size:17px}
+.stars{font-size:0;display:flex;gap:8px;justify-content:center;margin:8px 0}
+.stars svg{width:44px;height:44px}
+.big{background:var(--sun);color:#2a1a05;border:0;border-radius:14px;padding:10px 22px;font-weight:800;font-size:18px;min-height:48px;box-shadow:0 4px 0 #a86a0a}
+.big:active{transform:translateY(2px);box-shadow:0 2px 0 #a86a0a}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;margin-top:14px}
+.chips{display:flex;gap:8px;flex-wrap:wrap}
+.chip{background:#0007;border-radius:999px;padding:4px 14px;font-size:14px;white-space:nowrap}
+.chip b{color:var(--sun);font-size:18px;margin-left:4px}
+.acts{display:flex;gap:8px;flex-wrap:wrap}
+.acts button{background:#ffffff14;color:var(--cream);border:1px solid #ffffff2a;border-radius:12px;padding:6px 14px;min-height:44px;font-weight:700}
+.acts button:hover{background:#ffffff26}
+.acts button:disabled{opacity:.4;cursor:default}
+.acts .go{background:var(--sun);color:#2a1a05;border-color:transparent}
+.credit{margin:12px 0 0;padding-top:10px;border-top:1px solid #ffffff1f;text-align:center;font-size:14px;opacity:.85}.credit b{color:var(--sun)}
+.status{margin:10px 0 0;font-size:15px;min-height:1.5em;color:#cfe6c4}
+@media(max-width:600px){.bar{flex-direction:column;align-items:stretch}.acts{justify-content:space-between}.acts button{flex:1}}
+</style>
+</head>
+<body>
+<main class="game">
+  <div class="top">
+    <h1>Catch T37</h1>
+    <div class="modes" role="group" aria-label="Difficulty">
+      <button data-m="easy">Easy</button><button data-m="normal" aria-pressed="true">Normal</button><button data-m="hard">Hard</button>
+    </div>
+  </div>
+  <p class="lede">T37 is loose inside the Vandalur campus. Tap a tile to drop a fence, then T37 takes one step. Help the forest team box him in before he reaches the compound wall (the yellow rim).</p>
+  <p class="story">Inspired by the search for T37 (GFD-22), a 12-year-old male tiger who escaped from the Wildlife Rescue and Rehabilitation Centre at Arignar Anna Zoological Park, Vandalur, on 5 December 2026. This is just a game. For real updates, follow official Tamil Nadu Forest Department alerts.</p>
+  <div class="board">
+    <svg id="svg" aria-label="Game board"></svg>
+    <div class="msg" id="msg" role="dialog" aria-live="polite">
+      <div><h2 id="mt"></h2><div class="stars" id="ms"></div><p id="mp"></p><button class="big" id="again">Play again</button></div>
+    </div>
+  </div>
+  <div class="bar">
+    <div class="chips">
+      <span class="chip">Fences<b id="cf">0</b></span>
+      <span class="chip">Best<b id="cb">–</b></span>
+      <span class="chip">Wins<b id="cw">0</b></span>
+    </div>
+    <div class="acts">
+      <button id="undo">Undo</button><button id="hint">Hint</button><button id="snd" aria-pressed="true">Sound on</button><button id="new" class="go">New game</button>
+    </div>
+  </div>
+  <p class="status" id="st">Your move.</p>
+  <p class="credit">Made by <b>Nandha</b></p>
+</main>
+
+<script>
+{
+const N=11,R=22,W=Math.sqrt(3)*R,H=1.5*R,PAD=6;
+const svg=document.getElementById('svg');
+const $=id=>document.getElementById(id);
+const START={easy:12,normal:8,hard:5};
+let mode='normal',blocked,tiger,fences,over,hist,busy,sound=true,hintCell=-1;
+let store={};try{store=JSON.parse(localStorage.getItem('tigerTrap')||'{}')}catch(e){}
+const save=()=>{try{localStorage.setItem('tigerTrap',JSON.stringify(store))}catch(e){}};
+
+const idx=(r,c)=>r*N+c, rc=i=>[Math.floor(i/N),i%N];
+const rim=i=>{const[r,c]=rc(i);return r==0||c==0||r==N-1||c==N-1};
+const pos=i=>{const[r,c]=rc(i);return[PAD+W/2+c*W+(r%2?W/2:0),PAD+R+r*H]};
+function nb(i){const[r,c]=rc(i),o=r%2;const d=o?[[-1,0],[-1,1],[0,-1],[0,1],[1,0],[1,1]]:[[-1,-1],[-1,0],[0,-1],[0,1],[1,-1],[1,0]];
+  return d.map(([a,b])=>[r+a,c+b]).filter(([y,x])=>y>=0&&x>=0&&y<N&&x<N).map(([y,x])=>idx(y,x))}
+const hex=(x,y,s)=>[...Array(6)].map((_,k)=>{const a=Math.PI/180*(60*k-30);return (x+s*Math.cos(a)).toFixed(1)+','+(y+s*Math.sin(a)).toFixed(1)}).join(' ');
+
+function field(bl){const d=new Array(N*N).fill(Infinity),w=new Array(N*N).fill(0),q=[];
+  for(let i=0;i<N*N;i++)if(rim(i)&&!bl[i]){d[i]=0;w[i]=1;q.push(i)}
+  for(let h=0;h<q.length;h++){const u=q[h];for(const v of nb(u)){if(bl[v])continue;
+    if(d[v]===Infinity){d[v]=d[u]+1;q.push(v)} if(d[v]===d[u]+1)w[v]=Math.min(w[v]+w[u],1e6)}}
+  return{d,w}}
+function area(start,bl){const seen=new Set([start]),q=[start];for(let h=0;h<q.length;h++)for(const v of nb(q[h]))if(!bl[v]&&!seen.has(v)){seen.add(v);q.push(v)}return seen.size}
+
+function tigerMove(){const opts=nb(tiger).filter(v=>!blocked[v]);if(!opts.length)return -1;
+  const{d,w}=field(blocked);const best=Math.min(...opts.map(v=>d[v]));
+  if(best===Infinity){
+    let m=opts[0],a=-1;for(const v of opts){const s=area(v,{...blocked,[tiger]:true});if(s>a){a=s;m=v}}return m}
+  if(mode==='easy'&&Math.random()<.35)return opts[Math.floor(Math.random()*opts.length)];
+  const cand=opts.filter(v=>d[v]===best);
+  if(mode==='hard'){cand.sort((a,b)=>w[b]-w[a]);return cand[0]}
+  return cand[Math.floor(Math.random()*cand.length)]}
+
+function bestFence(){let best=-1,score=-Infinity;
+  for(let i=0;i<N*N;i++){if(blocked[i]||i===tiger)continue;
+    const bl={...blocked,[i]:true};const{d,w}=field(bl);
+    const opts=nb(tiger).filter(v=>!bl[v]);if(!opts.length)return i;
+    const m=Math.min(...opts.map(v=>d[v]));
+    const s=m===Infinity?1e9-area(tiger,bl):m*1e4-opts.filter(v=>d[v]===m).reduce((t,v)=>t+w[v],0);
+    if(s>score){score=s;best=i}}
+  return best}
+
+let ac;function beep(f,t=.08,type='triangle',v=.12){if(!sound)return;try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();
+  const o=ac.createOscillator(),g=ac.createGain();o.type=type;o.frequency.value=f;g.gain.value=v;g.gain.exponentialRampToValueAtTime(.001,ac.currentTime+t);
+  o.connect(g).connect(ac.destination);o.start();o.stop(ac.currentTime+t)}catch(e){}}
+const tune=(ns,gap=110)=>ns.forEach((f,k)=>setTimeout(()=>beep(f,.16),k*gap));
+
+const TIGER=`<symbol id="tig" viewBox="-20 -20 40 40">
+ <ellipse cx="0" cy="15" rx="13" ry="3.5" fill="#0005"/>
+ <circle cx="-11" cy="-11" r="6" fill="#e9821e"/><circle cx="11" cy="-11" r="6" fill="#e9821e"/>
+ <circle cx="-11" cy="-11" r="3" fill="#ffd9a8"/><circle cx="11" cy="-11" r="3" fill="#ffd9a8"/>
+ <circle r="15" fill="#f39a2b" stroke="#b55a0e" stroke-width="1.2"/>
+ <path d="M-3-15 L0-8 L3-15 M-13-6 L-6-4 M13-6 L6-4 M-15 2 L-8 1 M15 2 L8 1" stroke="#2b1708" stroke-width="2.2" stroke-linecap="round" fill="none"/>
+ <ellipse cx="0" cy="6" rx="8" ry="6.5" fill="#fff4e2"/>
+ <ellipse cx="-5.5" cy="-2" rx="2.4" ry="2.8" fill="#1b1206"/><ellipse cx="5.5" cy="-2" rx="2.4" ry="2.8" fill="#1b1206"/>
+ <circle cx="-4.8" cy="-3" r=".9" fill="#fff"/><circle cx="6.2" cy="-3" r=".9" fill="#fff"/>
+ <rect x="-8" y="12" width="16" height="7" rx="2" fill="#f6eed6" stroke="#2b1708" stroke-width=".8"/><text x="0" y="17.6" font-size="6.2" font-weight="800" text-anchor="middle" fill="#2b1708" font-family="Baloo 2,sans-serif">T37</text>
+ <path d="M-2.4 3h4.8l-2.4 2.6z" fill="#e2566b"/><path d="M0 5.6v2M0 7.6q-2.5 2-4.5 0M0 7.6q2.5 2 4.5 0" stroke="#2b1708" stroke-width="1" fill="none" stroke-linecap="round"/>
+</symbol>
+<symbol id="fen" viewBox="-20 -20 40 40">
+ <ellipse cx="0" cy="11" rx="14" ry="3" fill="#0006"/>
+ <g fill="#9a6232" stroke="#5a3417" stroke-width="1"><path d="M-11 10V-7l2.5-4 2.5 4v17z"/><path d="M-1.5 10V-9l2.5-4 2.5 4v19z" transform="translate(-1 0)"/><path d="M6 10V-7l2.5-4 2.5 4v17z"/></g>
+ <rect x="-13" y="-3" width="26" height="4" rx="1.5" fill="#b87a42" stroke="#5a3417" stroke-width="1"/>
+ <rect x="-13" y="4" width="26" height="4" rx="1.5" fill="#b87a42" stroke="#5a3417" stroke-width="1"/>
+</symbol>`;
+function draw(){const Wd=PAD*2+W*N+W/2,Hd=PAD*2+R*2+H*(N-1);
+  svg.setAttribute('viewBox',`0 0 ${Wd.toFixed(1)} ${Hd.toFixed(1)}`);
+  let s=`<defs>${TIGER}<radialGradient id="gl" cx=".4" cy=".35"><stop offset="0" stop-color="#7cc46c"/><stop offset="1" stop-color="#4a9a4a"/></radialGradient>
+   <radialGradient id="gr" cx=".4" cy=".35"><stop offset="0" stop-color="#f6eaa4"/><stop offset="1" stop-color="#cfb95e"/></radialGradient></defs>`;
+  for(let i=0;i<N*N;i++){const[x,y]=pos(i),bl=blocked[i];
+    s+=`<g class="cell${i===hintCell?' hint':''}" data-i="${i}" role="button" aria-label="${bl?'Fence':'Open tile'}">
+      <polygon points="${hex(x,y+1.5,R-1.5)}" fill="#0004"/>
+      <polygon class="${bl?'':'open'}" points="${hex(x,y,R-1.8)}" fill="${bl?'#3d6a3a':rim(i)?'url(#gr)':'url(#gl)'}" stroke="#ffffff22"/>
+      ${bl?`<use href="#fen" class="fence" x="${x-17}" y="${y-17}" width="34" height="34"/>`:''}</g>`}
+  const[tx,ty]=pos(tiger);
+  s+=`<g id="tg" aria-label="T37" style="transform:translate(${tx}px,${ty}px)"><use href="#tig" x="-19" y="-21" width="38" height="38"/></g>`;
+  svg.innerHTML=s;
+  $('cf').textContent=fences;$('undo').disabled=!hist.length||over;$('hint').disabled=over;
+  const b=store[mode+'Best'];$('cb').textContent=b??'–';$('cw').textContent=store[mode+'Wins']||0}
+
+function moveTiger(to,run){const g=$('tg');const[x,y]=pos(to);if(run){g.classList.add('run')}
+  g.style.transform=`translate(${x}px,${y}px)`}
+
+function newGame(){blocked={};fences=0;over=false;hist=[];busy=false;hintCell=-1;tiger=idx(5,5);
+  const safe=new Set([tiger,...nb(tiger)]);let k=0;
+  while(k<START[mode]){const i=Math.floor(Math.random()*N*N);if(!blocked[i]&&!safe.has(i)){blocked[i]=true;k++}}
+  $('msg').classList.remove('on');$('st').textContent='T37 is in the centre. Your move: tap any open tile.';draw()}
+
+function end(win){over=true;busy=false;if(win)draw();else{$('undo').disabled=true;$('hint').disabled=true}
+  const stars=win?(fences<=8?3:fences<=13?2:1):0;
+  if(win){store[mode+'Wins']=(store[mode+'Wins']||0)+1;if(!store[mode+'Best']||fences<store[mode+'Best'])store[mode+'Best']=fences;save();draw();tune([523,659,784,1047])}
+  else tune([392,330,262],150);
+  $('mt').textContent=win?'T37 is contained!':'T37 slipped away!';
+  $('ms').innerHTML=win?[0,1,2].map(k=>`<svg viewBox="0 0 24 24"><path d="M12 2l3 6.5 7 .8-5.2 4.8 1.4 7L12 17.6 5.8 21l1.4-7L2 9.3l7-.8z" fill="${k<stars?'#f4a51c':'#ffffff22'}" stroke="#2a1a05" stroke-width=".8"/></svg>`).join(''):'';
+  $('mp').textContent=win?`You boxed in T37 with ${fences} fence${fences==1?'':'s'} on ${mode}, ready for a safe capture. ${stars<3?'Use 8 or fewer fences for three stars.':'Perfect operation!'}`:`T37 reached the compound wall after ${fences} fences. Block his path before he gets close to the rim.`;
+  setTimeout(()=>$('msg').classList.add('on'),win?250:550)}
+
+function place(i){if(over||busy||blocked[i]||i===tiger)return;
+  hist.push({blocked:{...blocked},tiger,fences});hintCell=-1;
+  blocked[i]=true;fences++;beep(260+Math.random()*60,.07,'square',.06);busy=true;draw();
+  const to=tigerMove();
+  if(to<0){$('st').textContent='No way out!';return end(true)}
+  setTimeout(()=>{tiger=to;moveTiger(to);beep(620,.05,'sine',.05);
+    setTimeout(()=>{busy=false;
+      if(rim(tiger)){$('st').textContent='T37 reached the compound wall…';$('tg').classList.add('run');
+        const[x,y]=pos(tiger),[cx,cy]=pos(idx(5,5));$('tg').style.transform=`translate(${x+(x-cx)*.6}px,${y+(y-cy)*.6}px) scale(.6)`;return end(false)}
+      const{d}=field(blocked);
+      $('st').textContent=d[tiger]===Infinity?'T37 is boxed in! Close the last gaps.':d[tiger]<=1?'Careful: T37 is one step from the wall!':`T37 is ${d[tiger]} steps from the wall.`;
+      draw()},300)},160)}
+
+svg.addEventListener('click',e=>{const g=e.target.closest('.cell');if(g)place(+g.dataset.i)});
+$('new').onclick=newGame;$('again').onclick=newGame;
+$('undo').onclick=()=>{if(busy||!hist.length)return;const h=hist.pop();blocked=h.blocked;tiger=h.tiger;fences=h.fences;hintCell=-1;$('st').textContent='Move undone.';draw()};
+$('hint').onclick=()=>{if(over||busy)return;hintCell=bestFence();$('st').textContent='Try the glowing tile.';draw()};
+$('snd').onclick=()=>{sound=!sound;$('snd').setAttribute('aria-pressed',sound);$('snd').textContent=sound?'Sound on':'Sound off'};
+document.querySelectorAll('.modes button').forEach(b=>b.onclick=()=>{mode=b.dataset.m;
+  document.querySelectorAll('.modes button').forEach(x=>x.setAttribute('aria-pressed',x===b));newGame()});
+newGame();
+}
+</script>
+</body>
+</html>
